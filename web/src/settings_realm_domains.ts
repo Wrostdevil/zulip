@@ -1,13 +1,14 @@
+import Handlebars from "handlebars/runtime.js";
 import {$} from "jquery";
 
 import render_settings_admin_realm_domains_list from "../templates/settings/admin_realm_domains_list.hbs";
 import render_realm_domains_modal from "../templates/settings/realm_domains_modal.hbs";
 
+import * as banners from "./banners.ts";
 import * as channel from "./channel.ts";
 import * as dialog_widget from "./dialog_widget.ts";
 import {$t, $t_html} from "./i18n.ts";
 import {realm} from "./state_data.ts";
-import * as ui_report from "./ui_report.ts";
 import * as util from "./util.ts";
 
 type RealmDomain = {
@@ -31,30 +32,41 @@ export function populate_realm_domains_table(realm_domains: RealmDomain[]): void
     }
 }
 
-function fade_status_element($elem: JQuery): void {
-    setTimeout(() => {
-        $elem.fadeOut(500);
-    }, 3000);
+const STATUS_BANNER_TIMEOUT_MS = 3500;
+
+function show_status_banner(
+    intent: "success" | "danger",
+    label: string | Handlebars.SafeString,
+): void {
+    banners.open_and_close(
+        {
+            intent,
+            label,
+            buttons: [],
+            close_button: false,
+        },
+        $(".realm_domains_info"),
+        STATUS_BANNER_TIMEOUT_MS,
+    );
+}
+
+function show_error_banner(xhr: JQuery.jqXHR): void {
+    const error_message = channel.xhr_error_message($t_html({defaultMessage: "Failed"}), xhr);
+    show_status_banner("danger", new Handlebars.SafeString(error_message));
 }
 
 export function setup_realm_domains_modal_handlers(): void {
     $("#realm_domains_table").on("click", ".delete_realm_domain", function () {
         const domain = $(this).parents("tr").find(".domain").text();
         const url = "/json/realm/domains/" + domain;
-        const $realm_domains_info = $(".realm_domains_info");
 
         void channel.del({
             url,
             success() {
-                ui_report.success(
-                    $t_html({defaultMessage: "Deleted successfully!"}),
-                    $realm_domains_info,
-                );
-                fade_status_element($realm_domains_info);
+                show_status_banner("success", $t({defaultMessage: "Deleted successfully!"}));
             },
             error(xhr) {
-                ui_report.error($t_html({defaultMessage: "Failed"}), xhr, $realm_domains_info);
-                fade_status_element($realm_domains_info);
+                show_error_banner(xhr);
             },
         });
     });
@@ -64,7 +76,6 @@ export function setup_realm_domains_modal_handlers(): void {
         "input.allow-subdomains",
         function (this: HTMLInputElement, e) {
             e.stopPropagation();
-            const $realm_domains_info = $(".realm_domains_info");
             const domain = $(this).parents("tr").find(".domain").text();
             const allow_subdomains = this.checked;
             const url = "/json/realm/domains/" + domain;
@@ -77,40 +88,37 @@ export function setup_realm_domains_modal_handlers(): void {
                 data,
                 success() {
                     if (allow_subdomains) {
-                        ui_report.success(
-                            $t_html(
+                        show_status_banner(
+                            "success",
+                            $t(
                                 {
                                     defaultMessage:
                                         "Update successful: Subdomains allowed for {domain}",
                                 },
                                 {domain},
                             ),
-                            $realm_domains_info,
                         );
                     } else {
-                        ui_report.success(
-                            $t_html(
+                        show_status_banner(
+                            "success",
+                            $t(
                                 {
                                     defaultMessage:
                                         "Update successful: Subdomains no longer allowed for {domain}",
                                 },
                                 {domain},
                             ),
-                            $realm_domains_info,
                         );
                     }
-                    fade_status_element($realm_domains_info);
                 },
                 error(xhr) {
-                    ui_report.error($t_html({defaultMessage: "Failed"}), xhr, $realm_domains_info);
-                    fade_status_element($realm_domains_info);
+                    show_error_banner(xhr);
                 },
             });
         },
     );
 
     $("#submit-add-realm-domain").on("click", () => {
-        const $realm_domains_info = $(".realm_domains_info");
         const $widget = $("#add-realm-domain-widget");
         const domain = $widget.find(".new-realm-domain").val();
         const allow_subdomains = util.the(
@@ -130,15 +138,10 @@ export function setup_realm_domains_modal_handlers(): void {
                     "checked",
                     false,
                 );
-                ui_report.success(
-                    $t_html({defaultMessage: "Added successfully!"}),
-                    $realm_domains_info,
-                );
-                fade_status_element($realm_domains_info);
+                show_status_banner("success", $t({defaultMessage: "Added successfully!"}));
             },
             error(xhr) {
-                ui_report.error($t_html({defaultMessage: "Failed"}), xhr, $realm_domains_info);
-                fade_status_element($realm_domains_info);
+                show_error_banner(xhr);
             },
         });
     });

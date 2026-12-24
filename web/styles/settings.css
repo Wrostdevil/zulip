@@ -580,8 +580,8 @@ input[type="checkbox"] {
     margin: 0 !important;
 }
 
-.realm_domains_info {
-    margin-bottom: 0;
+.realm_domains_info:has(.banner) {
+    margin-top: 10px;
 }
 
 .preferences-settings-form,
